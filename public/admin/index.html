@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slate Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+  <!-- Login Section -->
+  <div id="login-container" class="admin-card login-card">
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 14L6 6l5 7 3-4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      Slate Admin
+    </div>
+    <h2 data-i18n="adm_signin">Sign In</h2>
+    <p data-i18n="adm_login_desc">Access the manager to update offerings and prices.</p>
+    <form id="login-form">
+      <div class="form-group">
+        <label for="login-email" data-i18n="adm_email">Email Address</label>
+        <input type="email" id="login-email" required placeholder="admin@slate.com">
+      </div>
+      <div class="form-group">
+        <label for="login-password" data-i18n="adm_pass">Password</label>
+        <input type="password" id="login-password" required placeholder="••••••••">
+      </div>
+      <div class="error-msg" id="login-error"></div>
+      <button type="submit" class="btn btn-dark btn-block" data-i18n="adm_auth">Authenticate</button>
+    </form>
+  </div>
+
+  <!-- Dashboard Section -->
+  <div id="dashboard-container" class="hidden">
+    <header class="admin-header">
+      <div class="container">
+        <div class="header-inner">
+          <div class="logo">
+            <div class="logo-mark">
+              <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 14L6 6l5 7 3-4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <span data-i18n="adm_title">Slate Management</span>
+          </div>
+          <div class="header-actions">
+            <!-- Language toggle for admin panel -->
+            <div class="lang-toggle" role="group" aria-label="Language" style="margin-right: 12px;">
+              <button class="lang-btn active" id="btn-en" onclick="setAdminLang('en')">EN</button>
+              <button class="lang-btn" id="btn-ru" onclick="setAdminLang('ru')">RU</button>
+            </div>
+            <span id="user-display" class="user-email"></span>
+            <button id="logout-btn" class="btn btn-outline btn-sm" data-i18n="adm_logout">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container admin-main">
+      <div class="dashboard-controls">
+        <h2 data-i18n="adm_control_room">Offerings Control Room</h2>
+        <button id="create-new-btn" class="btn btn-gold" data-i18n="adm_create_btn">+ Create Offering</button>
+      </div>
+
+      <div id="offerings-list" class="offerings-grid">
+        <!-- Rendered dynamically -->
+      </div>
+    </main>
+
+    <!-- Modal for Create/Edit -->
+    <div id="offering-modal" class="modal hidden">
+      <div class="modal-content admin-card">
+        <div class="modal-header">
+          <h3 id="modal-title" data-i18n="adm_edit_title">Edit Offering</h3>
+          <button id="close-modal-btn" class="close-btn">&times;</button>
+        </div>
+        <form id="offering-form">
+          <input type="hidden" id="off-id">
+          
+          <div class="modal-split">
+            <div class="modal-form-side">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-slug" data-i18n="label_slug">Slug (URL Key)</label>
+                  <input type="text" id="off-slug" required placeholder="e.g. trading-academy">
+                </div>
+                <div class="form-group row-toggles">
+                  <label><input type="checkbox" id="off-featured"> <span data-i18n="label_featured">Featured Card</span></label>
+                  <label><input type="checkbox" id="off-visible" checked> <span data-i18n="label_visible">Visible on Site</span></label>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-name-en" data-i18n="label_name_en">Name (EN)</label>
+                  <input type="text" id="off-name-en" required placeholder="Trading Academy">
+                </div>
+                <div class="form-group">
+                  <label for="off-name-ru" data-i18n="label_name_ru">Name (RU)</label>
+                  <input type="text" id="off-name-ru" required placeholder="Академия Трейдинга">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-sub-en" data-i18n="label_sub_en">Subtitle (EN)</label>
+                  <input type="text" id="off-sub-en" placeholder="Complete trading curriculum">
+                </div>
+                <div class="form-group">
+                  <label for="off-sub-ru" data-i18n="label_sub_ru">Subtitle (RU)</label>
+                  <input type="text" id="off-sub-ru" placeholder="Полная программа обучения">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-by-en" data-i18n="label_by_en">By-line (EN)</label>
+                  <input type="text" id="off-by-en" placeholder="by Axis & Tyler">
+                </div>
+                <div class="form-group">
+                  <label for="off-by-ru" data-i18n="label_by_ru">By-line (RU)</label>
+                  <input type="text" id="off-by-ru" placeholder="от Axis и Tyler">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-price" data-i18n="label_price">Price (in cents, e.g. 100000 = $1000)</label>
+                  <input type="number" id="off-price" required value="100000">
+                </div>
+                <div class="form-group">
+                  <label for="off-period" data-i18n="label_period">Period Type</label>
+                  <select id="off-period">
+                    <option value="one-time" data-i18n="opt_onetime">One-time payment</option>
+                    <option value="monthly" data-i18n="opt_monthly">Monthly subscription</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-badge-en" data-i18n="label_badge_en">Badge text (EN)</label>
+                  <input type="text" id="off-badge-en" placeholder="Group · 10-20 people">
+                </div>
+                <div class="form-group">
+                  <label for="off-badge-ru" data-i18n="label_badge_ru">Badge text (RU)</label>
+                  <input type="text" id="off-badge-ru" placeholder="Группа · 10-20 человек">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-cta-en" data-i18n="label_cta_en">CTA Button (EN)</label>
+                  <input type="text" id="off-cta-en" value="Get Access">
+                </div>
+                <div class="form-group">
+                  <label for="off-cta-ru" data-i18n="label_cta_ru">CTA Button (RU)</label>
+                  <input type="text" id="off-cta-ru" value="Получить доступ">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="off-cta-url" data-i18n="label_cta_url">CTA URL Link / Target</label>
+                  <input type="text" id="off-cta-url" value="#community">
+                </div>
+                <div class="form-group">
+                  <label for="off-sort" data-i18n="label_sort">Sort Order</label>
+                  <input type="number" id="off-sort" value="1">
+                </div>
+              </div>
+
+              <div class="form-group features-manager">
+                <div class="features-header">
+                  <label data-i18n="label_features">Features List</label>
+                  <button type="button" id="add-feature-btn" class="btn btn-outline btn-sm" data-i18n="btn_add_feature">+ Add Feature Line</button>
+                </div>
+                <div id="features-list-inputs">
+                  <!-- Feature item inputs will render here -->
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-preview-side">
+              <div class="preview-header">
+                <span class="preview-title" data-i18n="adm_preview_title">Card Preview</span>
+                <div class="preview-lang-toggle" role="group" aria-label="Preview Language">
+                  <button type="button" class="preview-lang-btn active" id="prev-lang-en">EN</button>
+                  <button type="button" class="preview-lang-btn" id="prev-lang-ru">RU</button>
+                </div>
+              </div>
+              <div class="preview-card-container" id="live-card-preview">
+                <!-- Rendered card will go here -->
+              </div>
+            </div>
+          </div>
+
+          <div class="error-msg" id="form-error"></div>
+
+          <div class="modal-footer">
+            <button type="button" id="cancel-modal-btn" class="btn btn-outline" data-i18n="btn_cancel">Cancel</button>
+            <button type="submit" class="btn btn-dark" data-i18n="btn_save">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

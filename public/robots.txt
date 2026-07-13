@@ -1,0 +1,19 @@
+# Slate Trading — robots.txt
+# https://slate-capital.com
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+# Explicitly allow main assets
+Allow: /css/
+Allow: /js/
+Allow: /og-image.png
+Allow: /sitemap.xml
+
+# Sitemap
+Sitemap: https://slate-capital.com/sitemap.xml
+
+# Crawl delay (optional)
+Crawl-delay: 2
