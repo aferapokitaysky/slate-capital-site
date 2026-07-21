@@ -91,7 +91,6 @@ const T = {
     of_get:'Get Access', of_apply:'Apply Now',
     modal_contact_title:'Contact Manager',
     modal_contact_sub:'Select your preferred platform to connect with us.',
-    toast_copied:'Copied to clipboard: axis_trading',
   },
   ru: {
     nav_cta:'Получить доступ',
@@ -185,11 +184,23 @@ const T = {
     of_get:'Получить доступ', of_apply:'Подать заявку',
     modal_contact_title:'Связаться с менеджером',
     modal_contact_sub:'Выберите платформу для связи с нашей командой.',
-    toast_copied:'Скопировано в буфер: axis_trading',
   }
 };
 
 let lang = window.location.pathname.startsWith('/en') ? 'en' : 'ru';
+
+let langPillReady = false;
+function updateLangPill(l) {
+  const pill = document.getElementById('lang-pill');
+  const btn = document.getElementById(l === 'ru' ? 'btn-ru' : 'btn-en');
+  if (!pill || !btn) return;
+  pill.style.width = btn.offsetWidth + 'px';
+  pill.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
+  if (!langPillReady) {
+    langPillReady = true;
+    requestAnimationFrame(() => pill.classList.add('ready'));
+  }
+}
 
 function setLang(l) {
   const currentPath = window.location.pathname;
@@ -207,6 +218,7 @@ function setLang(l) {
   document.documentElement.lang = l;
   document.getElementById('btn-en').classList.toggle('active', l === 'en');
   document.getElementById('btn-ru').classList.toggle('active', l === 'ru');
+  updateLangPill(l);
   const t = T[l];
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const k = el.getAttribute('data-i18n');
@@ -224,8 +236,9 @@ function setLang(l) {
 }
 
 class ChartAnimation {
-  constructor(canvas) {
+  constructor(canvas, onPrice) {
     this.canvas = canvas;
+    this.onPrice = onPrice;
     this.ctx = canvas.getContext('2d');
     this.candles = [];
     this.offset = 0;
@@ -295,7 +308,9 @@ class ChartAnimation {
     if (this.offset >= this.stepX) {
       this.offset -= this.stepX;
       this.candles.shift();
-      this.candles.push(this.generateCandle());
+      const newCandle = this.generateCandle();
+      this.candles.push(newCandle);
+      if (this.onPrice) this.onPrice(newCandle.close, newCandle.bull);
     }
     
     this.draw();
@@ -373,12 +388,19 @@ class ChartAnimation {
   }
 }
 
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE_POINTER = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 const revealObs = new IntersectionObserver((entries) => {
   entries.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('visible'); revealObs.unobserve(e.target); }
   });
 }, { threshold: 0.1, rootMargin: '0px 0px -32px 0px' });
-document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+function observeReveals(root = document) {
+  root.querySelectorAll('.reveal, .reveal-scale, .reveal-left, .reveal-right').forEach(el => revealObs.observe(el));
+}
+observeReveals();
 
 function toggleFaq(id) {
   const item = document.getElementById(id);
@@ -387,15 +409,293 @@ function toggleFaq(id) {
   if (!isOpen) item.classList.add('open');
 }
 
+const navbarEl = document.getElementById('navbar');
+
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener('click', e => {
     const t = document.querySelector(a.getAttribute('href'));
     if (t) {
       e.preventDefault();
-      window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' });
+      const navH = navbarEl ? navbarEl.offsetHeight : 70;
+      window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - navH - 12, behavior: REDUCED_MOTION ? 'auto' : 'smooth' });
+      closeMobileMenu();
     }
   });
 });
+
+/* ---------- Sticky navbar: scroll state + active section ---------- */
+const navToggle = document.getElementById('nav-toggle');
+const navMobilePanel = document.getElementById('nav-mobile-panel');
+
+function closeMobileMenu() {
+  if (!navToggle || !navMobilePanel) return;
+  navToggle.classList.remove('open');
+  navMobilePanel.classList.remove('open');
+  navToggle.setAttribute('aria-expanded', 'false');
+}
+
+if (navToggle && navMobilePanel) {
+  navToggle.addEventListener('click', () => {
+    const isOpen = navToggle.classList.toggle('open');
+    navMobilePanel.classList.toggle('open', isOpen);
+    navToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+}
+
+function updateNavbarScrollState() {
+  if (!navbarEl) return;
+  navbarEl.classList.toggle('scrolled', window.scrollY > 40);
+}
+updateNavbarScrollState();
+
+const navSectionLinks = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+const navSections = navSectionLinks
+  .map(a => document.querySelector(a.getAttribute('href')))
+  .filter(Boolean);
+
+const navActiveObs = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    const link = navSectionLinks.find(a => a.getAttribute('href') === `#${entry.target.id}`);
+    if (!link) return;
+    if (entry.isIntersecting) {
+      navSectionLinks.forEach(a => a.classList.remove('active'));
+      link.classList.add('active');
+    }
+  });
+}, { threshold: 0, rootMargin: '-45% 0px -50% 0px' });
+navSections.forEach(s => navActiveObs.observe(s));
+
+/* ---------- Scroll progress bar + navbar state + hero parallax (rAF-throttled) ---------- */
+const scrollProgressEl = document.getElementById('scroll-progress');
+const heroVideoEl = document.getElementById('hero-video');
+const heroSectionEl = document.getElementById('hero');
+const processWrapEl = document.querySelector('.process-wrap');
+const processTrackEl = document.querySelector('.process-track');
+let scrollTicking = false;
+
+function updateProcessTrack() {
+  if (!processWrapEl || !processTrackEl || REDUCED_MOTION) return;
+  const r = processWrapEl.getBoundingClientRect();
+  const vh = window.innerHeight;
+  const startPoint = vh * 0.85;
+  const totalDist = r.height + vh * 0.6;
+  let progress = (startPoint - r.top) / totalDist;
+  progress = Math.max(0, Math.min(1, progress));
+  processTrackEl.style.transform = `scaleY(${progress})`;
+}
+
+function onScrollFrame() {
+  scrollTicking = false;
+  const scrollTop = window.scrollY;
+
+  updateNavbarScrollState();
+  updateProcessTrack();
+
+  if (scrollProgressEl) {
+    const docH = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = docH > 0 ? Math.min(100, (scrollTop / docH) * 100) : 0;
+    scrollProgressEl.style.width = pct + '%';
+  }
+
+  if (heroVideoEl && heroSectionEl && !REDUCED_MOTION) {
+    const heroH = heroSectionEl.offsetHeight;
+    if (scrollTop < heroH) {
+      heroVideoEl.style.transform = `translate3d(0, ${scrollTop * 0.18}px, 0) scale(1.06)`;
+    }
+  }
+}
+updateProcessTrack();
+
+window.addEventListener('scroll', () => {
+  if (!scrollTicking) {
+    scrollTicking = true;
+    requestAnimationFrame(onScrollFrame);
+  }
+}, { passive: true });
+
+/* ---------- Subtle mouse parallax on hero content ---------- */
+if (heroSectionEl && FINE_POINTER && !REDUCED_MOTION) {
+  const heroContentEl = document.querySelector('.hero-content');
+  heroSectionEl.addEventListener('mousemove', (e) => {
+    const r = heroSectionEl.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    if (heroContentEl) {
+      heroContentEl.style.transform = `translate3d(${px * -10}px, ${py * -6}px, 0)`;
+    }
+  });
+  heroSectionEl.addEventListener('mouseleave', () => {
+    if (heroContentEl) heroContentEl.style.transform = '';
+  });
+}
+
+/* ---------- Count-up numbers ---------- */
+function animateCountUp(el) {
+  const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE && /\d/.test(n.data));
+  if (!textNode) return;
+  const match = textNode.data.match(/^(\d+)(.*)$/s);
+  if (!match) return;
+  const target = parseInt(match[1], 10);
+  const suffix = match[2];
+  if (/\d/.test(suffix)) return; // skip ranges like "10–20" — mid-animation values would be misleading
+
+  if (REDUCED_MOTION) return;
+
+  const duration = 1300;
+  const start = performance.now();
+  function frame(now) {
+    const p = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    textNode.data = Math.round(target * eased) + suffix;
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  textNode.data = '0' + suffix;
+  requestAnimationFrame(frame);
+}
+
+const countUpObs = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { animateCountUp(e.target); countUpObs.unobserve(e.target); }
+  });
+}, { threshold: 0.4 });
+
+document.querySelectorAll('.s-num, .wv-num, .f-metric-val').forEach(el => countUpObs.observe(el));
+
+/* ---------- Magnetic buttons ---------- */
+function initMagnetic(elements) {
+  if (!FINE_POINTER || REDUCED_MOTION) return;
+  elements.forEach(btn => {
+    if (btn.dataset.magneticInit) return;
+    btn.dataset.magneticInit = '1';
+    let pressed = false;
+    btn.addEventListener('mousemove', (e) => {
+      const r = btn.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      const scale = pressed ? 0.96 : 1;
+      btn.style.transform = `translate(${x * 14}px, ${y * 10 - 2}px) scale(${scale})`;
+    });
+    btn.addEventListener('mousedown', () => { pressed = true; });
+    btn.addEventListener('mouseup', () => { pressed = false; });
+    btn.addEventListener('mouseleave', () => { pressed = false; btn.style.transform = ''; });
+  });
+}
+initMagnetic(document.querySelectorAll('.btn'));
+
+/* ---------- 3D tilt on cards ---------- */
+function initTilt(elements, opts = {}) {
+  if (!FINE_POINTER || REDUCED_MOTION) return;
+  const maxTilt = opts.maxTilt ?? 8;
+  const perspective = opts.perspective ?? 1000;
+  elements.forEach(card => {
+    if (card.dataset.tiltInit) return;
+    card.dataset.tiltInit = '1';
+    const sheen = document.createElement('div');
+    sheen.className = 'tilt-sheen';
+    sheen.setAttribute('aria-hidden', 'true');
+    card.appendChild(sheen);
+
+    // Cache the card's rect once per hover session instead of re-reading it on
+    // every mousemove: getBoundingClientRect() on a 3D-rotated element returns
+    // its projected (visually rotated) box, so re-reading it mid-tilt fed the
+    // rotation back into itself and made the card judder/wobble.
+    let rect = null;
+    card.addEventListener('mouseenter', () => {
+      card.classList.add('tilting');
+      rect = card.getBoundingClientRect();
+    });
+    card.addEventListener('mousemove', (e) => {
+      if (!rect) rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const rx = (0.5 - py) * maxTilt;
+      const ry = (px - 0.5) * maxTilt;
+      card.style.transform = `perspective(${perspective}px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-6px)`;
+      sheen.style.opacity = '1';
+      sheen.style.setProperty('--mx', `${px * 100}%`);
+      sheen.style.setProperty('--my', `${py * 100}%`);
+    });
+    card.addEventListener('mouseleave', () => {
+      card.classList.remove('tilting');
+      card.style.transform = '';
+      sheen.style.opacity = '0';
+      rect = null;
+    });
+  });
+}
+initTilt(document.querySelectorAll('.diff-card, .pr-card'));
+
+/* ---------- Custom cursor (dot + lagging ring, scroll-stretch, click ripple) ---------- */
+if (FINE_POINTER && !REDUCED_MOTION) {
+  document.body.classList.add('custom-cursor');
+  const dot = document.createElement('div');
+  dot.className = 'cursor-dot';
+  const ring = document.createElement('div');
+  ring.className = 'cursor-ring';
+  document.body.appendChild(dot);
+  document.body.appendChild(ring);
+
+  let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+  let rx = mx, ry = my;
+  let clickBoost = 0;
+  let scrollVel = 0;
+  let lastScrollYForCursor = window.scrollY;
+
+  window.addEventListener('mousemove', (e) => {
+    mx = e.clientX; my = e.clientY;
+    dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%,-50%)`;
+  });
+
+  // Scroll reaction: the ring stretches along the scroll direction, proportional
+  // to scroll speed, and eases back to a circle once scrolling settles.
+  window.addEventListener('scroll', () => {
+    const dy = window.scrollY - lastScrollYForCursor;
+    lastScrollYForCursor = window.scrollY;
+    scrollVel = dy;
+  }, { passive: true });
+
+  // Click reaction: the ring pinches inward briefly (press feedback) and a
+  // ripple burst expands outward from the click point.
+  window.addEventListener('mousedown', (e) => {
+    clickBoost = 1;
+    spawnClickRipple(e.clientX, e.clientY);
+  });
+
+  function spawnClickRipple(x, y) {
+    const ripple = document.createElement('div');
+    ripple.className = 'cursor-click-ripple';
+    ripple.style.left = x + 'px';
+    ripple.style.top = y + 'px';
+    document.body.appendChild(ripple);
+    requestAnimationFrame(() => ripple.classList.add('burst'));
+    setTimeout(() => ripple.remove(), 550);
+  }
+
+  document.addEventListener('mouseover', (e) => {
+    if (e.target.closest('a, button, .offer-card, .diff-card, .pr-card, .faq-q')) {
+      ring.classList.add('is-hover');
+    }
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (e.target.closest('a, button, .offer-card, .diff-card, .pr-card, .faq-q')) {
+      ring.classList.remove('is-hover');
+    }
+  });
+
+  function ringLoop() {
+    rx += (mx - rx) * 0.18;
+    ry += (my - ry) * 0.18;
+    clickBoost += (0 - clickBoost) * 0.15;
+    scrollVel *= 0.85;
+
+    const stretch = Math.max(-10, Math.min(10, scrollVel)) / 10;
+    const scaleY = 1 + Math.abs(stretch) * 0.55 - clickBoost * 0.3;
+    const scaleX = 1 - Math.abs(stretch) * 0.18 - clickBoost * 0.3;
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%,-50%) scaleY(${scaleY}) scaleX(${scaleX})`;
+    requestAnimationFrame(ringLoop);
+  }
+  ringLoop();
+}
 
 let cachedOfferings = [];
 
@@ -433,7 +733,7 @@ function renderOfferings(offerings) {
     }).join('');
 
     return `
-      <div class="offer-card ${isFeatured ? 'featured' : ''} reveal ${i > 0 ? 'reveal-d1' : ''}">
+      <div class="offer-card ${isFeatured ? 'featured' : ''} reveal-scale ${i > 0 ? 'reveal-d1' : ''}">
         <div class="offer-head">
           ${badge ? `<div class="offer-badge">${badge}</div>` : ''}
           <div class="offer-by">${by || ''}</div>
@@ -454,7 +754,9 @@ function renderOfferings(offerings) {
       </div>`;
   }).join('');
 
-  grid.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+  observeReveals(grid);
+  initTilt(grid.querySelectorAll('.offer-card'), { maxTilt: 4, perspective: 1600 });
+  initMagnetic(grid.querySelectorAll('.btn'));
 }
 
 async function loadOfferings() {
@@ -472,9 +774,6 @@ async function loadOfferings() {
 
 const contactModal = document.getElementById('contact-modal');
 const contactModalClose = document.getElementById('contact-modal-close');
-const copyDiscordBtn = document.getElementById('copy-discord-btn');
-const toastNotification = document.getElementById('toast-notification');
-const toastMessage = document.getElementById('toast-message');
 
 function showContactModal() {
   contactModal.classList.add('active');
@@ -494,28 +793,21 @@ if (contactModal) {
   });
 }
 
-if (copyDiscordBtn) {
-  copyDiscordBtn.addEventListener('click', () => {
-    navigator.clipboard.writeText('axis_trading').then(() => {
-      toastMessage.textContent = T[lang].toast_copied;
-      toastNotification.classList.add('active');
-      setTimeout(() => {
-        toastNotification.classList.remove('active');
-      }, 2500);
-      hideContactModal();
-    }).catch(err => {
-      console.error('Failed to copy: ', err);
-    });
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   setLang(lang);
   loadOfferings();
 
   const canvas = document.getElementById('community-canvas');
+  const priceTag = document.getElementById('price-tag');
   if (canvas) {
-    window._chart = new ChartAnimation(canvas);
+    window._chart = new ChartAnimation(canvas, (price, bull) => {
+      if (!priceTag) return;
+      priceTag.textContent = price.toFixed(4);
+      priceTag.classList.remove('tick-up', 'tick-down');
+      void priceTag.offsetWidth;
+      priceTag.classList.add(bull ? 'tick-up' : 'tick-down');
+    });
+    if (priceTag) priceTag.textContent = window._chart.price.toFixed(4);
   }
 
   document.addEventListener('click', (e) => {
