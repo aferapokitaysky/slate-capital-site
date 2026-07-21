@@ -627,7 +627,11 @@ initTilt(document.querySelectorAll('.diff-card, .pr-card'));
 
 /* ---------- Custom cursor (dot + lagging ring, scroll-stretch, click ripple) ---------- */
 if (FINE_POINTER && !REDUCED_MOTION) {
-  document.body.classList.add('custom-cursor');
+  // Class goes on <html>, not <body>: on macOS trackpads a downward swipe can
+  // rubber-band the page and briefly expose the <html> background above/below
+  // <body> — if only body carried this class, the native cursor flashed back
+  // in that gap during the bounce.
+  document.documentElement.classList.add('custom-cursor');
   const dot = document.createElement('div');
   dot.className = 'cursor-dot';
   const ring = document.createElement('div');
@@ -640,6 +644,11 @@ if (FINE_POINTER && !REDUCED_MOTION) {
   let clickBoost = 0;
   let scrollVel = 0;
   let lastScrollYForCursor = window.scrollY;
+
+  // Give the dot a starting position immediately (viewport center) instead of
+  // leaving it at its CSS default (0,0) — otherwise it sat pinned in the
+  // top-left corner and visibly jumped/teleported on the very first mousemove.
+  dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%,-50%)`;
 
   window.addEventListener('mousemove', (e) => {
     mx = e.clientX; my = e.clientY;
@@ -683,8 +692,8 @@ if (FINE_POINTER && !REDUCED_MOTION) {
   });
 
   function ringLoop() {
-    rx += (mx - rx) * 0.18;
-    ry += (my - ry) * 0.18;
+    rx += (mx - rx) * 0.25;
+    ry += (my - ry) * 0.25;
     clickBoost += (0 - clickBoost) * 0.15;
     scrollVel *= 0.85;
 

@@ -1108,7 +1108,7 @@ footer{background:var(--dark);padding:64px 0 32px}
   transform:translate(-50%,-50%) scale(4);
   opacity:0;
 }
-body.custom-cursor,body.custom-cursor *{cursor:none!important}
+html.custom-cursor,html.custom-cursor *{cursor:none!important}
 
 /* ---------- 3D tilt cards ---------- */
 .tilt-sheen{
