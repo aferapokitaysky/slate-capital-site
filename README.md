@@ -1,5 +1,7 @@
 # Slate Capital — Trading Landing & Management System (v2.0)
 
+**Live site:** [slate-capital.com](https://slate-capital.com)
+
 [Russian version below / Русская версия ниже](#русская-версия)
 
 Slate Capital is a high-end trading landing page designed for showcasing premium educational offerings and managing them in real-time. Built with a focus on rich aesthetics, absolute mobile responsiveness, crawler-friendly SEO metadata injection, and an interactive admin control room.
@@ -13,6 +15,7 @@ Slate Capital is a high-end trading landing page designed for showcasing premium
   - Full CRUD operations for educational offerings, visible state toggle, sort ordering, and dynamic features arrays.
   - **Live Card Preview (1-to-1)**: Interactive split-screen modal allows administrators to preview offering cards exactly as they look on the main site in real-time as they edit text or add features.
   - Multi-language preview switcher (EN/RU) to check layouts on the fly.
+  - **JWT + bcrypt authentication**: Cookie-based sessions, `httpOnly`/`sameSite` cookies, and bcrypt-hashed passwords protect all admin routes.
   - Automatic credentials sync from `.env` to PostgreSQL at server startup.
 - **Production-Ready Docker Environment**: Multi-stage Docker setup with automated database seeding, secure Postgres local bindings, and structured volume mappings.
 
@@ -21,9 +24,9 @@ Slate Capital is a high-end trading landing page designed for showcasing premium
 ## 🛠️ Tech Stack
 
 - **Frontend**: Vanilla HTML5, Vanilla JavaScript (ES6+), Vanilla CSS3 variables (No frameworks or bloated libraries for maximum performance).
-- **Backend**: Node.js, Express.js.
-- **Database**: PostgreSQL (with automatic connection pooling, fallback in-memory store for local development).
-- **DevOps**: Docker, Docker Compose, Nginx (with automated Let's Encrypt Certbot SSL configurations).
+- **Backend**: Node.js, Express.js, with JWT (`jsonwebtoken`) session tokens and `bcrypt` password hashing guarding the admin API.
+- **Database**: PostgreSQL (via `pg`, with connection pooling and an automatic fallback to an in-memory store when no database is reachable — handy for local development).
+- **DevOps**: Docker, Docker Compose, and an included Nginx reverse-proxy config (gzip compression, ready to sit in front of the app and terminate SSL with Let's Encrypt/Certbot in production).
 
 ---
 
@@ -77,6 +80,8 @@ This boots two containers:
 
 # Русская версия
 
+**Сайт:** [slate-capital.com](https://slate-capital.com)
+
 Slate Capital — это премиальная посадочная страница для обучения трейдингу со встроенной системой управления предложениями в реальном времени. Разработана с фокусом на богатый визуальный стиль, полную мобильную адаптивность, динамическое индексирование для поисковиков и интерактивный личный кабинет администратора.
 
 ## 🚀 Основные возможности
@@ -88,6 +93,7 @@ Slate Capital — это премиальная посадочная стран�
   - Полное управление карточками обучения (создание, скрытие, сортировка, редактирование списка фич).
   - **Живой предпросмотр (Live Preview 1-в-1)**: Разделенный экран в модальном окне редактирования позволяет видеть карточку предложения в реальном времени точно так же, как она отображается на главном сайте.
   - Быстрый переключатель языка превью (EN/RU) для проверки верстки.
+  - **JWT + bcrypt аутентификация**: сессии на cookie (`httpOnly`/`sameSite`) и хеширование паролей через bcrypt защищают все административные маршруты.
   - Автоматическая синхронизация логина/пароля администратора из `.env` в базу данных PostgreSQL при каждом запуске сервера.
 - **Готовая Docker-инфраструктура**: Двухконтейнерная сборка с автоматическим развертыванием схем баз данных, безопасным локальным биндингом Postgres и монтированием volumes.
 
@@ -96,9 +102,31 @@ Slate Capital — это премиальная посадочная стран�
 ## 🛠️ Технологический стек
 
 - **Клиент**: HTML5, Vanilla JavaScript (ES6+), Vanilla CSS3 (без лишних фреймворков и библиотек ради максимальной скорости загрузки).
-- **Сервер**: Node.js, Express.js.
-- **База данных**: PostgreSQL (с пулом подключений и автопереходом на in-memory хранилище, если БД недоступна).
-- **Деплой**: Docker, Docker Compose, Nginx (с настроенными Let's Encrypt Certbot SSL сертификатами).
+- **Сервер**: Node.js, Express.js, с JWT-токенами сессий (`jsonwebtoken`) и хешированием паролей через `bcrypt` для защиты админ-API.
+- **База данных**: PostgreSQL (через `pg`, с пулом подключений и автоматическим переходом на in-memory хранилище, если БД недоступна — удобно для локальной разработки).
+- **Деплой**: Docker, Docker Compose и готовый конфиг Nginx как reverse proxy (gzip-сжатие, готов к установке перед приложением и настройке SSL через Let's Encrypt/Certbot в продакшене).
+
+---
+
+## ⚙️ Конфигурация (.env)
+
+Создайте файл `.env` в корне проекта на основе `.env.example`:
+
+```env
+JWT_SECRET=your_jwt_signing_key_here
+ADMIN_EMAIL=admin_login_email
+ADMIN_PASSWORD=admin_login_password
+
+DB_HOST=db
+DB_PORT=5432
+DB_NAME=slate_trading
+DB_USER=slate_user
+DB_PASSWORD=secure_postgres_password_here
+
+PORT=8000
+NODE_ENV=production
+GA_MEASUREMENT_ID=G-30KM0M8TNM
+```
 
 ---
 
